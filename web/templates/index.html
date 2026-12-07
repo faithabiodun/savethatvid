@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SaveThatVid — Fast Video &amp; Photo Downloader</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <div class="brand-pill">SaveThatVid</div>
+      <h1>Download Any Video or Photo, Anywhere.</h1>
+      <p class="subtitle">
+        Paste a link from YouTube, TikTok, Instagram, X, or Facebook to download HD videos, MP3 audio, or high-resolution photos — no ads, no popups.
+      </p>
+    </header>
+
+    <form
+      class="search-form"
+      hx-post="/fetch"
+      hx-target="#result"
+      hx-indicator="#loading"
+      hx-swap="innerHTML"
+    >
+      <input
+        id="url-input"
+        type="url"
+        name="url"
+        placeholder="Paste a video or photo URL here..."
+        autocomplete="off"
+        required
+      >
+      <button type="button" id="paste-btn" class="btn-ghost">Paste</button>
+      <button type="submit" class="btn-primary">Get Formats</button>
+    </form>
+
+    <div class="platforms" aria-label="Supported platforms">
+      <span class="platform-chip">YouTube</span>
+      <span class="platform-chip">TikTok</span>
+      <span class="platform-chip">Instagram</span>
+      <span class="platform-chip">X / Twitter</span>
+      <span class="platform-chip">Facebook</span>
+    </div>
+
+    <div id="loading" class="loading htmx-indicator" role="status" aria-live="polite">
+      <span class="spinner"></span>
+      <span>Inspecting media formats...</span>
+    </div>
+
+    <section id="result" aria-live="polite"></section>
+  </main>
+
+  <footer>
+    Built with Go, HTMX, FFmpeg &amp; Docker &middot; SaveThatVid
+  </footer>
+</body>
+</html>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
@@ -13,7 +14,11 @@ import (
 	"time"
 
 	"savethatvid/internal/config"
+	"savethatvid/internal/downloader"
+	"savethatvid/internal/extractor"
+	"savethatvid/internal/handler"
 	"savethatvid/internal/middleware"
+	"savethatvid/web"
 )
 
 func main() {
@@ -29,19 +34,49 @@ func main() {
 	defer stop()
 
 	rateLimiter := middleware.NewRateLimiter(ctx, cfg.RateLimitPerMin, time.Minute)
+	concurrencyLimiter := middleware.NewConcurrencyLimiter(cfg.MaxConcurrentDownloads)
+
+	extSvc := extractor.NewService(ctx, cfg.YtDlpPath, cfg.GalleryDlPath, cfg.ExtractTimeout, logger)
+	dlSvc := downloader.NewService(
+		cfg.YtDlpPath,
+		cfg.FFmpegPath,
+		cfg.GalleryDlPath,
+		cfg.TempDir,
+		cfg.MaxFileSizeBytes,
+		cfg.DownloadTimeout,
+		concurrencyLimiter,
+		logger,
+	)
+	dlSvc.StartOrphanSweeper(ctx, 10*time.Minute, 30*time.Minute)
+
+	appHandler, err := handler.New(extSvc, dlSvc, web.FS, logger)
+	if err != nil {
+		logger.Error("failed to initialize templates", "error", err)
+		os.Exit(1)
+	}
+
+	staticFS, err := fs.Sub(web.FS, "static")
+	if err != nil {
+		logger.Error("failed to mount static assets", "error", err)
+		os.Exit(1)
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthHandler(cfg))
+	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(staticFS))))
+	mux.HandleFunc("GET /{$}", appHandler.Home)
+	mux.HandleFunc("POST /fetch", appHandler.Fetch)
+	mux.HandleFunc("GET /download", appHandler.Download)
 
-	var handler http.Handler = mux
-	handler = rateLimiter.Middleware(handler)
-	handler = middleware.SecurityHeaders(handler)
-	handler = middleware.RequestLogger(logger)(handler)
-	handler = middleware.Recover(logger)(handler)
+	var root http.Handler = mux
+	root = rateLimiter.Middleware(root)
+	root = middleware.SecurityHeaders(root)
+	root = middleware.RequestLogger(logger)(root)
+	root = middleware.Recover(logger)(root)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           handler,
+		Handler:           root,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}

@@ -1,0 +1,62 @@
+<article class="media-card">
+  <div class="media-header">
+    {{if .Thumbnail}}
+    <div class="media-thumb-wrap">
+      <img class="media-thumb" src="{{.Thumbnail}}" alt="{{.Title}}" loading="lazy">
+      {{if .DurationFormatted}}
+      <span class="duration-badge">{{.DurationFormatted}}</span>
+      {{end}}
+    </div>
+    {{end}}
+    <div class="media-meta">
+      <div class="meta-badges">
+        <span class="badge">{{.Platform}}</span>
+        <span class="badge">{{.Kind}}</span>
+        {{if .Uploader}}<span class="uploader">by {{.Uploader}}</span>{{end}}
+      </div>
+      <h2 class="media-title">{{.Title}}</h2>
+    </div>
+  </div>
+
+  {{if eq .Kind "video"}}
+  <div class="format-list">
+    {{range .Formats}}
+    <div class="format-row">
+      <div class="format-info">
+        <span class="format-label">{{.Label}}</span>
+        <span class="format-ext">{{.Ext}}</span>
+        {{if .SizeLabel}}<span class="format-size">{{.SizeLabel}}</span>{{end}}
+      </div>
+      <a
+        class="btn-download"
+        href="/download?kind=video&amp;url={{$.URL | urlquery}}&amp;preset={{.ID | urlquery}}&amp;title={{$.Title | urlquery}}"
+      >Download</a>
+    </div>
+    {{end}}
+  </div>
+  {{else}}
+  <div class="photo-actions">
+    <span class="uploader">{{len .Photos}} photo(s) ready to download</span>
+    {{if gt (len .Photos) 1}}
+    <a
+      class="btn-download"
+      href="/download?kind=photo&amp;url={{.URL | urlquery}}&amp;index=0&amp;title={{.Title | urlquery}}"
+    >Download All (.zip)</a>
+    {{end}}
+  </div>
+  <div class="photo-grid">
+    {{range .Photos}}
+    <div class="photo-card">
+      <img src="{{.URL}}" alt="Photo {{.Index}}" loading="lazy">
+      <div class="photo-card-footer">
+        <span class="photo-index">#{{.Index}} &middot; {{.Ext}}</span>
+        <a
+          class="btn-download"
+          href="/download?kind=photo&amp;url={{$.URL | urlquery}}&amp;index={{.Index}}&amp;title={{$.Title | urlquery}}"
+        >Save</a>
+      </div>
+    </div>
+    {{end}}
+  </div>
+  {{end}}
+</article>

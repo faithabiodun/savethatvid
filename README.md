@@ -2,26 +2,24 @@
 
 Go, HTMX, FFmpeg, and Docker web application for downloading videos and photos from **YouTube, TikTok, Instagram, X (Twitter), and Facebook**. It extracts media metadata via `yt-dlp` and `gallery-dl`, merges HD video and audio streams with `ffmpeg`, packages multi-photo carousels into `.zip` archives, and protects the server with SSRF guards, rate limiting, and concurrency controls.
 
-## Deploy to ClawCloud Run
+## Deploy on Northflank (Free Tier)
 
-Every push to `main` automatically builds and publishes a Linux AMD64 Docker image to GitHub Container Registry:
-
-```text
-ghcr.io/faithabiodun/savethatvid:latest
-```
-
-In [ClawCloud Run](https://run.claw.cloud):
-
-1. Open **App Launchpad** → **Create App**.
-2. Set **Image Name** to `ghcr.io/faithabiodun/savethatvid:latest` (Public).
-3. Recommended free resources: **0.5 CPU / 1 GB RAM** (fits comfortably within the \$5/mo free credit).
-4. Under **Network**, expose container port **8080** and enable **Public Access**.
-5. Optional environment variables: `APP_ENV=production`, `MAX_CONCURRENT_DOWNLOADS=4`, `MAX_FILE_SIZE_MB=250`.
-6. Click **Deploy Application**.
+1. Sign in to [Northflank](https://app.northflank.com) with GitHub and create a new **Project**.
+2. Click **Create new → Service → Combined service** (build + deploy from Git):
+   - **Repository:** `faithabiodun/savethatvid` (branch `main`)
+   - **Build Options:** `Dockerfile` (`/Dockerfile`)
+   - **Ports:** Port `8080`, Protocol `HTTP`, toggle **Publicly expose this port** ON
+   - **Health Checks:** HTTP `GET /healthz` on port `8080`
+   - **Compute Plan:** `nf-compute-20` (Free Tier — 0.2 vCPU, 512 MB RAM)
+3. Set these **Environment Variables** (tuned for 512 MB RAM):
+   - `PORT=8080`
+   - `APP_ENV=production`
+   - `MAX_CONCURRENT_DOWNLOADS=2`
+   - `MAX_FILE_SIZE_MB=100`
+   - `RATE_LIMIT_PER_MIN=30`
+4. Click **Create service**. Northflank builds the Docker image and assigns a live HTTPS URL automatically.
 
 ## Run with Docker Compose
-
-Docker Compose builds the same multi-stage, non-root image bundling the compiled Go binary, `ffmpeg`, `yt-dlp`, and `gallery-dl`, with an in-memory `tmpfs` workspace for temporary downloads.
 
 PowerShell:
 
@@ -74,7 +72,7 @@ All runtime settings are configured via environment variables (see `.env.example
 | `EXTRACT_TIMEOUT_SEC` | `30` | Timeout for metadata extraction |
 | `DOWNLOAD_TIMEOUT_SEC` | `180` | Timeout for media download and merging |
 | `RATE_LIMIT_PER_MIN` | `30` | Max requests per minute per client IP |
-| `FRAME_ANCESTORS` | *(empty)* | Space-separated allowed iframe origins (empty = `DENY`) |
+| `FRAME_ANCESTORS` | *(empty = DENY)* | Optional space-separated allowed iframe origins |
 | `TEMP_DIR` | OS temp dir | Temporary directory for per-request workspaces |
 | `YTDLP_PATH` | `yt-dlp` | Path to `yt-dlp` binary |
 | `FFMPEG_PATH` | `ffmpeg` | Path to `ffmpeg` binary |
@@ -93,7 +91,7 @@ savethatvid/
 │   ├── downloader/      # FFmpeg merge, streaming, carousel zip, orphan sweeper
 │   └── handler/         # HTTP and HTMX handlers
 ├── web/                 # Embedded HTML templates and static CSS/JS assets
-├── .github/workflows/   # GitHub Actions CI (vet, race tests, build, GHCR image push)
+├── .github/workflows/   # GitHub Actions CI (vet, race tests, build, docker)
 ├── Dockerfile           # Multi-stage non-root production image
 └── docker-compose.yml   # Local/production Compose deployment
 ```

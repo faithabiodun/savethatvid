@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"savethatvid/internal/config"
+	"savethatvid/internal/middleware"
 )
 
 func main() {
@@ -24,18 +25,26 @@ func main() {
 		os.Exit(1)
 	}
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	rateLimiter := middleware.NewRateLimiter(ctx, cfg.RateLimitPerMin, time.Minute)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthHandler(cfg))
 
+	var handler http.Handler = mux
+	handler = rateLimiter.Middleware(handler)
+	handler = middleware.SecurityHeaders(handler)
+	handler = middleware.RequestLogger(logger)(handler)
+	handler = middleware.Recover(logger)(handler)
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           mux,
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	go func() {
 		logger.Info("server starting",

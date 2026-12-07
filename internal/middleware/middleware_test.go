@@ -28,6 +28,37 @@ func TestSecurityHeaders(t *testing.T) {
 	}
 }
 
+func TestSecurityHeadersWithFrameAncestors(t *testing.T) {
+	h := SecurityHeadersWithFrameAncestors("https://huggingface.co")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Header().Get("X-Frame-Options") != "" {
+		t.Fatalf("expected X-Frame-Options to be omitted when frame ancestors are allowed")
+	}
+	csp := rec.Header().Get("Content-Security-Policy")
+	if csp == "" || !containsSubstr(csp, "frame-ancestors 'self' https://huggingface.co") {
+		t.Fatalf("unexpected CSP header: %q", csp)
+	}
+}
+
+func containsSubstr(s, sub string) bool {
+	return len(s) >= len(sub) && (s == sub || len(sub) == 0 || indexOf(s, sub) >= 0)
+}
+
+func indexOf(s, sub string) int {
+	for i := 0; i <= len(s)-len(sub); i++ {
+		if s[i:i+len(sub)] == sub {
+			return i
+		}
+	}
+	return -1
+}
+
 func TestRateLimiter(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

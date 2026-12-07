@@ -22,6 +22,7 @@ type Config struct {
 	YtDlpPath              string
 	FFmpegPath             string
 	GalleryDlPath          string
+	FrameAncestors         string
 }
 
 // Load reads configuration from environment variables with production-safe defaults.
@@ -29,6 +30,11 @@ func Load() Config {
 	tempDir := getEnv("TEMP_DIR", "")
 	if tempDir == "" {
 		tempDir = filepath.Join(os.TempDir(), "savethatvid")
+	}
+
+	frameAncestors := getEnv("FRAME_ANCESTORS", "")
+	if frameAncestors == "" && strings.TrimSpace(os.Getenv("SPACE_ID")) != "" {
+		frameAncestors = "https://huggingface.co"
 	}
 
 	return Config{
@@ -44,6 +50,7 @@ func Load() Config {
 		YtDlpPath:              getEnv("YTDLP_PATH", "yt-dlp"),
 		FFmpegPath:             getEnv("FFMPEG_PATH", "ffmpeg"),
 		GalleryDlPath:          getEnv("GALLERYDL_PATH", "gallery-dl"),
+		FrameAncestors:         frameAncestors,
 	}
 }
 

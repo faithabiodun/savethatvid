@@ -9,30 +9,30 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/savethatvid ./cmd/server
 
-# Stage 2: Minimal runtime with FFmpeg, yt-dlp, and gallery-dl
+# Stage 2: Minimal runtime with FFmpeg, yt-dlp, and gallery-dl (HF Spaces UID 1000 compatible)
 FROM python:3.12-slim-bookworm
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends ffmpeg ca-certificates curl && \
-    pip install --no-cache-dir yt-dlp gallery-dl && \
+    pip install --no-cache-dir -U yt-dlp gallery-dl && \
     rm -rf /var/lib/apt/lists/*
 
-RUN useradd --create-home --shell /usr/sbin/nologin appuser && \
-    mkdir -p /tmp/savethatvid && \
-    chown -R appuser:appuser /tmp/savethatvid
+RUN useradd --create-home --uid 1000 --shell /usr/sbin/nologin appuser && \
+    mkdir -p /app /tmp/savethatvid && \
+    chown -R appuser:appuser /app /tmp/savethatvid
 
 WORKDIR /app
-COPY --from=builder /out/savethatvid /app/savethatvid
+COPY --from=builder --chown=appuser:appuser /out/savethatvid /app/savethatvid
 
 USER appuser
 
-ENV PORT=8080 \
+ENV PORT=7860 \
     APP_ENV=production \
     TEMP_DIR=/tmp/savethatvid
 
-EXPOSE 8080
+EXPOSE 7860
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-    CMD curl -fsS http://localhost:8080/healthz || exit 1
+    CMD sh -c 'curl -fsS "http://localhost:${PORT:-7860}/healthz" || exit 1'
 
 ENTRYPOINT ["/app/savethatvid"]

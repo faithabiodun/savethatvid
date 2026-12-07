@@ -12,24 +12,40 @@ import (
 
 // SecurityHeaders attaches strict HTTP security headers to every response.
 func SecurityHeaders(next http.Handler) http.Handler {
-	const csp = "default-src 'self'; " +
+	return SecurityHeadersWithFrameAncestors("")(next)
+}
+
+// SecurityHeadersWithFrameAncestors attaches security headers and optionally allows framing
+// from trusted origins (such as https://huggingface.co when hosted on Hugging Face Spaces).
+func SecurityHeadersWithFrameAncestors(frameAncestors string) func(http.Handler) http.Handler {
+	ancestors := "'none'"
+	allowFraming := strings.TrimSpace(frameAncestors) != ""
+	if allowFraming {
+		ancestors = "'self' " + strings.TrimSpace(frameAncestors)
+	}
+
+	csp := "default-src 'self'; " +
 		"script-src 'self' https://unpkg.com; " +
 		"style-src 'self' 'unsafe-inline'; " +
 		"img-src 'self' https: data:; " +
 		"connect-src 'self'; " +
-		"frame-ancestors 'none'; " +
+		"frame-ancestors " + ancestors + "; " +
 		"base-uri 'self'; " +
 		"form-action 'self'"
 
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("X-Frame-Options", "DENY")
-		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-		h.Set("Content-Security-Policy", csp)
-		next.ServeHTTP(w, r)
-	})
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			h := w.Header()
+			h.Set("X-Content-Type-Options", "nosniff")
+			if !allowFraming {
+				h.Set("X-Frame-Options", "DENY")
+			}
+			h.Set("Referrer-Policy", "no-referrer")
+			h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+			h.Set("Content-Security-Policy", csp)
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 // Recover catches handler panics and returns a 500 response instead of crashing the server.

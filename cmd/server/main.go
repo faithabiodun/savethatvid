@@ -70,7 +70,7 @@ func main() {
 
 	var root http.Handler = mux
 	root = rateLimiter.Middleware(root)
-	root = middleware.SecurityHeaders(root)
+	root = middleware.SecurityHeadersWithFrameAncestors(cfg.FrameAncestors)(root)
 	root = middleware.RequestLogger(logger)(root)
 	root = middleware.Recover(logger)(root)
 

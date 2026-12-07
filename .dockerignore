@@ -1,0 +1,13 @@
+.git
+.github
+bin/
+*.exe
+*.out
+.env
+.env.local
+tmp/
+downloads/
+coverage.txt
+*.test
+.vscode/
+.idea/

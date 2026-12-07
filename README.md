@@ -1,31 +1,47 @@
 # SaveThatVid
 
-Go, HTMX, FFmpeg, and Docker web application for downloading videos and photos from **YouTube, TikTok, Instagram, X (Twitter), and Facebook**. It extracts media metadata via `yt-dlp` and `gallery-dl`, merges HD video and audio streams with `ffmpeg`, and serves clean browser downloads with rate limiting and SSRF protection.
+Go, HTMX, FFmpeg, and Docker web application for downloading videos and photos from **YouTube, TikTok, Instagram, X (Twitter), and Facebook**. It extracts media metadata via `yt-dlp` and `gallery-dl`, merges HD video and audio streams with `ffmpeg`, packages multi-photo carousels into `.zip` archives, and protects the server with SSRF guards, rate limiting, and concurrency controls.
 
-## Run Locally
+## Run with Docker Compose
+
+Docker Compose builds a multi-stage, non-root image bundling the compiled Go binary, `ffmpeg`, `yt-dlp`, and `gallery-dl`, with an in-memory `tmpfs` workspace for temporary downloads.
 
 PowerShell:
 
 ```powershell
-go run ./cmd/server
+docker compose up --build
 ```
 
 Bash:
 
 ```bash
+docker compose up --build
+```
+
+The web UI is available at `http://localhost:8080`; health and dependency checks are exposed at `GET /healthz`.
+
+## Run Locally (without Docker)
+
+Requires **Go**, **FFmpeg**, **yt-dlp**, and **gallery-dl** on `PATH`:
+
+```powershell
 go run ./cmd/server
 ```
 
-The server starts at `http://localhost:8080`; health and dependency status are exposed at `GET /healthz`.
+Run tests:
+
+```powershell
+go test -v -cover ./...
+```
 
 ## Endpoints
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/healthz` | Check server status and `yt-dlp` / `ffmpeg` / `gallery-dl` availability |
-| GET | `/` | Web UI (Phase 5) |
-| POST | `/fetch` | Extract available video/audio formats or photo items via HTMX (Phase 3) |
-| GET | `/download` | Stream merged video, MP3 audio, photo, or carousel zip (Phase 4) |
+| GET | `/` | HTMX web interface (embedded via `//go:embed`) |
+| POST | `/fetch` | Inspect pasted URL and return video quality tiers or photo gallery cards |
+| GET | `/download` | Stream merged `.mp4`, `.mp3` audio, single photo, or carousel `.zip` |
+| GET | `/healthz` | Server status and `yt-dlp` / `ffmpeg` / `gallery-dl` availability |
 
 ## Configuration
 
@@ -54,9 +70,12 @@ savethatvid/
 ├── internal/
 │   ├── config/          # Environment configuration loader
 │   ├── middleware/      # Security headers, rate limiting, concurrency guard
-│   ├── validator/       # Platform allowlist and SSRF protection
-│   ├── extractor/       # yt-dlp and gallery-dl metadata extraction
-│   ├── downloader/      # FFmpeg merge, streaming, and carousel zip pipeline
+│   ├── validator/       # Platform allowlist, SSRF protection, filename sanitizer
+│   ├── extractor/       # Cached yt-dlp and gallery-dl metadata extraction
+│   ├── downloader/      # FFmpeg merge, streaming, carousel zip, orphan sweeper
 │   └── handler/         # HTTP and HTMX handlers
-└── web/                 # Embedded HTML templates and static assets
+├── web/                 # Embedded HTML templates and static CSS/JS assets
+├── .github/workflows/   # GitHub Actions CI (vet, race tests, build, docker)
+├── Dockerfile           # Multi-stage non-root production image
+└── docker-compose.yml   # Local/production Compose deployment
 ```

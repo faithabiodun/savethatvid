@@ -1,0 +1,23 @@
+# Binaries & build artifacts
+/bin/
+*.exe
+*.out
+savethatvid
+
+# Environment & local secrets
+.env
+.env.local
+
+# Temporary download workspace
+tmp/
+downloads/
+
+# Test & coverage output
+coverage.txt
+*.test
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

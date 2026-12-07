@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 
@@ -74,20 +75,33 @@ func PresetSelector(presetID string) (selector string, audioOnly bool, ok bool) 
 }
 
 // ExtractWithYtDlp invokes yt-dlp to extract video/audio metadata.
-func ExtractWithYtDlp(ctx context.Context, binary, mediaURL string, platform validator.Platform) (*MediaInfo, error) {
-	cmd := exec.CommandContext(ctx, binary,
+func ExtractWithYtDlp(ctx context.Context, binary, cookiesFile, mediaURL string, platform validator.Platform) (*MediaInfo, error) {
+	args := []string{
 		"--dump-single-json",
 		"--no-playlist",
 		"--no-warnings",
 		"--skip-download",
-		"--", mediaURL,
-	)
+	}
+	if _, err := exec.LookPath("node"); err == nil {
+		args = append(args, "--js-runtimes", "node")
+	}
+	if cookiesFile != "" {
+		if _, err := os.Stat(cookiesFile); err == nil {
+			args = append(args, "--cookies", cookiesFile)
+		}
+	}
+	args = append(args, "--", mediaURL)
+
+	cmd := exec.CommandContext(ctx, binary, args...)
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 
 	if err := cmd.Run(); err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return nil, fmt.Errorf("extraction timed out: %w", ctx.Err())
+		}
 		errMsg := strings.TrimSpace(stderr.String())
 		if errMsg == "" {
 			errMsg = err.Error()

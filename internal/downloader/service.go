@@ -80,8 +80,10 @@ type Service struct {
 	ytdlpPath        string
 	ffmpegPath       string
 	gallerydlPath    string
+	ytdlpCookies     string
+	gallerydlCookies string
 	tempDir          string
-	maxFileSizeBytes int64
+	maxFileSizeBytes int64 // 0 means unlimited
 	timeout          time.Duration
 	limiter          *middleware.ConcurrencyLimiter
 	logger           *slog.Logger
@@ -89,7 +91,7 @@ type Service struct {
 
 // NewService creates a new media download service.
 func NewService(
-	ytdlpPath, ffmpegPath, gallerydlPath, tempDir string,
+	ytdlpPath, ffmpegPath, gallerydlPath, ytdlpCookies, gallerydlCookies, tempDir string,
 	maxFileSizeBytes int64,
 	timeout time.Duration,
 	limiter *middleware.ConcurrencyLimiter,
@@ -99,6 +101,8 @@ func NewService(
 		ytdlpPath:        ytdlpPath,
 		ffmpegPath:       ffmpegPath,
 		gallerydlPath:    gallerydlPath,
+		ytdlpCookies:     ytdlpCookies,
+		gallerydlCookies: gallerydlCookies,
 		tempDir:          tempDir,
 		maxFileSizeBytes: maxFileSizeBytes,
 		timeout:          timeout,
@@ -175,9 +179,19 @@ func (s *Service) DownloadVideo(ctx context.Context, mediaURL, presetID, title s
 		"--no-playlist",
 		"--no-warnings",
 		"--restrict-filenames",
-		"--max-filesize", fmt.Sprintf("%d", s.maxFileSizeBytes),
 		"-f", selector,
 		"-o", outTemplate,
+	}
+	if s.maxFileSizeBytes > 0 {
+		args = append(args, "--max-filesize", fmt.Sprintf("%d", s.maxFileSizeBytes))
+	}
+	if _, err := exec.LookPath("node"); err == nil {
+		args = append(args, "--js-runtimes", "node")
+	}
+	if s.ytdlpCookies != "" {
+		if _, err := os.Stat(s.ytdlpCookies); err == nil {
+			args = append(args, "--cookies", s.ytdlpCookies)
+		}
 	}
 
 	if ffmpegLoc := resolveBinaryDir(s.ffmpegPath); ffmpegLoc != "" {
@@ -210,7 +224,7 @@ func (s *Service) DownloadVideo(ctx context.Context, mediaURL, presetID, title s
 		cleanupOnErr()
 		return nil, err
 	}
-	if size > s.maxFileSizeBytes {
+	if s.maxFileSizeBytes > 0 && size > s.maxFileSizeBytes {
 		cleanupOnErr()
 		return nil, ErrFileTooLarge
 	}
@@ -264,10 +278,15 @@ func (s *Service) DownloadPhotos(ctx context.Context, mediaURL, title string, ph
 	dlCtx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(dlCtx, s.gallerydlPath,
-		"-D", jobDir,
-		"--", mediaURL,
-	)
+	gArgs := []string{"-D", jobDir}
+	if s.gallerydlCookies != "" {
+		if _, err := os.Stat(s.gallerydlCookies); err == nil {
+			gArgs = append(gArgs, "--cookies", s.gallerydlCookies)
+		}
+	}
+	gArgs = append(gArgs, "--", mediaURL)
+
+	cmd := exec.CommandContext(dlCtx, s.gallerydlPath, gArgs...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 
@@ -300,7 +319,7 @@ func (s *Service) DownloadPhotos(ctx context.Context, mediaURL, title string, ph
 			cleanupOnErr()
 			return nil, err
 		}
-		if info.Size() > s.maxFileSizeBytes {
+		if s.maxFileSizeBytes > 0 && info.Size() > s.maxFileSizeBytes {
 			cleanupOnErr()
 			return nil, ErrFileTooLarge
 		}
@@ -364,7 +383,7 @@ func buildZip(destPath string, files []string, baseName string, maxBytes int64) 
 			return 0, err
 		}
 		totalBytes += info.Size()
-		if totalBytes > maxBytes {
+		if maxBytes > 0 && totalBytes > maxBytes {
 			_ = zw.Close()
 			_ = out.Close()
 			return 0, ErrFileTooLarge

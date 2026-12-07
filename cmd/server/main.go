@@ -36,11 +36,21 @@ func main() {
 	rateLimiter := middleware.NewRateLimiter(ctx, cfg.RateLimitPerMin, time.Minute)
 	concurrencyLimiter := middleware.NewConcurrencyLimiter(cfg.MaxConcurrentDownloads)
 
-	extSvc := extractor.NewService(ctx, cfg.YtDlpPath, cfg.GalleryDlPath, cfg.ExtractTimeout, logger)
+	extSvc := extractor.NewService(
+		ctx,
+		cfg.YtDlpPath,
+		cfg.GalleryDlPath,
+		cfg.YtDlpCookiesFile,
+		cfg.GalleryDlCookiesFile,
+		cfg.ExtractTimeout,
+		logger,
+	)
 	dlSvc := downloader.NewService(
 		cfg.YtDlpPath,
 		cfg.FFmpegPath,
 		cfg.GalleryDlPath,
+		cfg.YtDlpCookiesFile,
+		cfg.GalleryDlCookiesFile,
 		cfg.TempDir,
 		cfg.MaxFileSizeBytes,
 		cfg.DownloadTimeout,

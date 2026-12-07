@@ -2,9 +2,11 @@ package extractor
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os/exec"
+	"strings"
 	"time"
 
 	"savethatvid/internal/validator"
@@ -12,21 +14,30 @@ import (
 
 // Service orchestrates cached metadata extraction across yt-dlp (video) and gallery-dl (photos).
 type Service struct {
-	ytdlpPath     string
-	gallerydlPath string
-	timeout       time.Duration
-	cache         *Cache
-	logger        *slog.Logger
+	ytdlpPath        string
+	gallerydlPath    string
+	ytdlpCookies     string
+	gallerydlCookies string
+	timeout          time.Duration
+	cache            *Cache
+	logger           *slog.Logger
 }
 
 // NewService creates a new unified media extraction service.
-func NewService(ctx context.Context, ytdlpPath, gallerydlPath string, timeout time.Duration, logger *slog.Logger) *Service {
+func NewService(
+	ctx context.Context,
+	ytdlpPath, gallerydlPath, ytdlpCookies, gallerydlCookies string,
+	timeout time.Duration,
+	logger *slog.Logger,
+) *Service {
 	return &Service{
-		ytdlpPath:     ytdlpPath,
-		gallerydlPath: gallerydlPath,
-		timeout:       timeout,
-		cache:         NewCache(ctx, 5*time.Minute),
-		logger:        logger,
+		ytdlpPath:        ytdlpPath,
+		gallerydlPath:    gallerydlPath,
+		ytdlpCookies:     ytdlpCookies,
+		gallerydlCookies: gallerydlCookies,
+		timeout:          timeout,
+		cache:            NewCache(ctx, 5*time.Minute),
+		logger:           logger,
 	}
 }
 
@@ -41,7 +52,7 @@ func (s *Service) Extract(ctx context.Context, normalizedURL string, platform va
 	defer cancel()
 
 	// Try yt-dlp first for video/audio platforms.
-	info, ytdlpErr := ExtractWithYtDlp(reqCtx, s.ytdlpPath, normalizedURL, platform)
+	info, ytdlpErr := ExtractWithYtDlp(reqCtx, s.ytdlpPath, s.ytdlpCookies, normalizedURL, platform)
 	if ytdlpErr == nil {
 		s.cache.Set(normalizedURL, info)
 		return info, nil
@@ -58,11 +69,37 @@ func (s *Service) Extract(ctx context.Context, normalizedURL string, platform va
 	}
 
 	s.logger.Debug("yt-dlp failed, falling back to gallery-dl", "platform", platform, "ytdlp_err", ytdlpErr)
-	photoInfo, galleryErr := ExtractWithGalleryDl(reqCtx, s.gallerydlPath, normalizedURL, platform)
+	photoInfo, galleryErr := ExtractWithGalleryDl(reqCtx, s.gallerydlPath, s.gallerydlCookies, normalizedURL, platform)
 	if galleryErr != nil {
-		return nil, fmt.Errorf("unable to extract media from this link (may be private, deleted, or unsupported)")
+		return nil, fmt.Errorf("yt-dlp: %w; gallery-dl: %v", ytdlpErr, galleryErr)
 	}
 
 	s.cache.Set(normalizedURL, photoInfo)
 	return photoInfo, nil
+}
+
+// FriendlyError converts raw extractor/downloader errors into clear, safe user messages.
+func FriendlyError(err error) string {
+	if err == nil {
+		return ""
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "The request timed out while contacting the platform. Please try again."
+	}
+
+	lower := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(lower, "timed out") || strings.Contains(lower, "deadline exceeded"):
+		return "The request timed out while contacting the platform. Please try again."
+	case strings.Contains(lower, "confirm you’re not a bot") || strings.Contains(lower, "confirm you're not a bot"):
+		return "YouTube temporarily blocked this cloud server IP with a bot check. Configure YTDLP_COOKIES_FILE on the server or try another platform."
+	case strings.Contains(lower, "private") || strings.Contains(lower, "login required") || strings.Contains(lower, "sign in") || strings.Contains(lower, "cookies"):
+		return "This post requires login or is private. Only public posts can be downloaded without server cookies."
+	case strings.Contains(lower, "unavailable") || strings.Contains(lower, "removed") || strings.Contains(lower, "not found") || strings.Contains(lower, "404"):
+		return "This media is unavailable or has been deleted."
+	case strings.Contains(lower, "age") && strings.Contains(lower, "restrict"):
+		return "This video is age-restricted and requires authenticated cookies to download."
+	default:
+		return "Could not fetch media from this link. Make sure the post is public and try again."
+	}
 }

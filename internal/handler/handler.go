@@ -68,7 +68,7 @@ func (h *Handler) Fetch(w http.ResponseWriter, r *http.Request) {
 	info, err := h.extractor.Extract(r.Context(), normalizedURL, platform)
 	if err != nil {
 		h.logger.Warn("media extraction failed", "platform", platform, "error", err)
-		h.renderError(w, http.StatusOK, "Could not fetch media from this link. Make sure the post is public and try again.")
+		h.renderError(w, http.StatusOK, extractor.FriendlyError(err))
 		return
 	}
 
@@ -120,7 +120,7 @@ func (h *Handler) Download(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, downloader.ErrFileTooLarge):
 			http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
 		default:
-			http.Error(w, "Download failed. The media may be private, unavailable, or too large.", http.StatusBadGateway)
+			http.Error(w, extractor.FriendlyError(err), http.StatusBadGateway)
 		}
 		return
 	}

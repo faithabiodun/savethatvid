@@ -2,6 +2,8 @@ package extractor
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -83,5 +85,28 @@ func TestCacheExpiry(t *testing.T) {
 	time.Sleep(60 * time.Millisecond)
 	if _, ok := c.Get("k1"); ok {
 		t.Fatalf("expected cache entry to expire")
+	}
+}
+
+func TestFriendlyError(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"timeout", context.DeadlineExceeded, "timed out"},
+		{"youtube bot", errors.New("Sign in to confirm you're not a bot"), "bot check"},
+		{"private", errors.New("ERROR: login required to view this private post"), "requires login"},
+		{"deleted", errors.New("Video unavailable"), "unavailable"},
+		{"generic", errors.New("some internal stderr stack"), "Make sure the post is public"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := FriendlyError(tc.err)
+			if !strings.Contains(strings.ToLower(got), strings.ToLower(tc.want)) {
+				t.Errorf("FriendlyError(%v) = %q, want substring %q", tc.err, got, tc.want)
+			}
+		})
 	}
 }

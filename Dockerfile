@@ -13,7 +13,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/savetha
 FROM python:3.12-slim-bookworm
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends ffmpeg ca-certificates curl && \
+    apt-get install -y --no-install-recommends ffmpeg nodejs ca-certificates curl && \
     pip install --no-cache-dir -U yt-dlp gallery-dl && \
     rm -rf /var/lib/apt/lists/*
 

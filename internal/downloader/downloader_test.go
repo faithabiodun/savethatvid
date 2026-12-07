@@ -25,7 +25,7 @@ func TestBuildZipAndCleanup(t *testing.T) {
 	_ = os.WriteFile(f2, []byte("fake-png-bytes"), 0o600)
 
 	zipPath := filepath.Join(dir, "photos.zip")
-	size, err := buildZip(zipPath, []string{f1, f2}, "lagos-sunset", 1024*1024)
+	size, err := buildZip(zipPath, []string{f1, f2}, "lagos-sunset", 0)
 	if err != nil {
 		t.Fatalf("buildZip failed: %v", err)
 	}
@@ -90,7 +90,7 @@ func TestArtifactStreamToAndClose(t *testing.T) {
 func TestDownloadValidationAndBusyGuard(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	limiter := middleware.NewConcurrencyLimiter(1)
-	svc := NewService("yt-dlp", "ffmpeg", "gallery-dl", t.TempDir(), 1024*1024, 10*time.Second, limiter, logger)
+	svc := NewService("yt-dlp", "ffmpeg", "gallery-dl", "", "", t.TempDir(), 0, 10*time.Second, limiter, logger)
 
 	// Invalid preset rejected before acquiring slot.
 	if _, err := svc.DownloadVideo(context.Background(), "https://youtu.be/abc", "bad_preset;rm", "test"); !errors.Is(err, ErrInvalidPreset) {
@@ -119,7 +119,7 @@ func TestOrphanSweeper(t *testing.T) {
 	_ = os.Chtimes(oldDir, past, past)
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	svc := NewService("yt-dlp", "ffmpeg", "gallery-dl", base, 1024, time.Second, middleware.NewConcurrencyLimiter(1), logger)
+	svc := NewService("yt-dlp", "ffmpeg", "gallery-dl", "", "", base, 0, time.Second, middleware.NewConcurrencyLimiter(1), logger)
 	svc.sweepOrphans(time.Now(), 30*time.Minute)
 
 	if _, err := os.Stat(oldDir); !os.IsNotExist(err) {

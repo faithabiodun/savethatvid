@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 
@@ -22,17 +23,25 @@ var imageExtensions = map[string]bool{
 }
 
 // ExtractWithGalleryDl invokes gallery-dl --dump-json to extract photo posts and carousels.
-func ExtractWithGalleryDl(ctx context.Context, binary, mediaURL string, platform validator.Platform) (*MediaInfo, error) {
-	cmd := exec.CommandContext(ctx, binary,
-		"--dump-json",
-		"--", mediaURL,
-	)
+func ExtractWithGalleryDl(ctx context.Context, binary, cookiesFile, mediaURL string, platform validator.Platform) (*MediaInfo, error) {
+	args := []string{"--dump-json"}
+	if cookiesFile != "" {
+		if _, err := os.Stat(cookiesFile); err == nil {
+			args = append(args, "--cookies", cookiesFile)
+		}
+	}
+	args = append(args, "--", mediaURL)
+
+	cmd := exec.CommandContext(ctx, binary, args...)
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 
 	if err := cmd.Run(); err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return nil, fmt.Errorf("extraction timed out: %w", ctx.Err())
+		}
 		errMsg := strings.TrimSpace(stderr.String())
 		if errMsg == "" {
 			errMsg = err.Error()

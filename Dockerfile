@@ -9,7 +9,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/savethatvid ./cmd/server
 
-# Stage 2: Minimal runtime with FFmpeg, yt-dlp, and gallery-dl (HF Spaces UID 1000 compatible)
+# Stage 2: Minimal runtime with FFmpeg, yt-dlp, and gallery-dl
 FROM python:3.12-slim-bookworm
 
 RUN apt-get update && \
@@ -26,13 +26,13 @@ COPY --from=builder --chown=appuser:appuser /out/savethatvid /app/savethatvid
 
 USER appuser
 
-ENV PORT=7860 \
+ENV PORT=8080 \
     APP_ENV=production \
     TEMP_DIR=/tmp/savethatvid
 
-EXPOSE 7860
+EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-    CMD sh -c 'curl -fsS "http://localhost:${PORT:-7860}/healthz" || exit 1'
+    CMD sh -c 'curl -fsS "http://localhost:${PORT:-8080}/healthz" || exit 1'
 
 ENTRYPOINT ["/app/savethatvid"]

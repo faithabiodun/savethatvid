@@ -9,7 +9,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/savethatvid ./cmd/server
 
-# Stage 2: Minimal runtime with FFmpeg, yt-dlp, and gallery-dl (HF Spaces UID 1000 compatible)
+# Stage 2: Minimal runtime with FFmpeg, yt-dlp, and gallery-dl
 FROM python:3.12-slim-bookworm
 
 RUN apt-get update && \

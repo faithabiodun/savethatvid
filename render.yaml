@@ -2,7 +2,7 @@ services:
   - type: web
     name: savethatvid
     runtime: docker
-    plan: free
+    plan: starter
     dockerfilePath: ./Dockerfile
     healthCheckPath: /healthz
     autoDeploy: true
@@ -12,7 +12,7 @@ services:
       - key: LOG_LEVEL
         value: info
       - key: MAX_CONCURRENT_DOWNLOADS
-        value: "2"
+        value: "3"
       - key: MAX_FILE_SIZE_MB
         value: "0"
       - key: EXTRACT_TIMEOUT_SEC

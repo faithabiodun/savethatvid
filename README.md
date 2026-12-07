@@ -4,9 +4,9 @@ Live deployment: **[https://savethatvid.onrender.com](https://savethatvid.onrend
 
 Go, HTMX, FFmpeg, and Docker web application for downloading videos and photos from **YouTube, TikTok, Instagram, X (Twitter), and Facebook**. It extracts media metadata via `yt-dlp` (with Node.js JS runtime) and `gallery-dl`, merges HD video and audio streams with `ffmpeg`, packages multi-photo carousels into `.zip` archives, and protects the server with SSRF guards, rate limiting, and concurrency controls.
 
-## Deploy on Render (Free Tier)
+## Deploy on Render
 
-This repository includes a [render.yaml](render.yaml) Docker Blueprint pre-configured for Render (`healthCheckPath: /healthz`, `MAX_FILE_SIZE_MB=0` for unlimited video size, `DOWNLOAD_TIMEOUT_SEC=600`):
+This repository includes a [render.yaml](render.yaml) Docker Blueprint configured for Render's always-on **Starter** plan (`healthCheckPath: /healthz`, `MAX_FILE_SIZE_MB=0` for unlimited video size, `DOWNLOAD_TIMEOUT_SEC=600`, zero cold starts — change `plan: free` if running on the free tier):
 
 1. Open [dashboard.render.com](https://dashboard.render.com) → **New +** → **Blueprint**.
 2. Connect the `faithabiodun/savethatvid` GitHub repository.

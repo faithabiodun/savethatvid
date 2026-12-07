@@ -121,6 +121,9 @@ func TestFetchVideoSuccess(t *testing.T) {
 			t.Errorf("expected response HTML to contain %q", want)
 		}
 	}
+	if strings.Contains(body, "%253A") {
+		t.Errorf("download URL was double-encoded in rendered HTML: %s", body)
+	}
 }
 
 func TestFetchPhotoCarouselSuccess(t *testing.T) {

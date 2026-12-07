@@ -11,7 +11,7 @@
     <div class="media-meta">
       <div class="meta-badges">
         <span class="badge">{{.Platform}}</span>
-        <span class="badge">{{.Kind}}</span>
+        <span class="badge badge-soft">{{.Kind}}</span>
         {{if .Uploader}}<span class="uploader">by {{.Uploader}}</span>{{end}}
       </div>
       <h2 class="media-title">{{.Title}}</h2>
@@ -29,18 +29,18 @@
       </div>
       <a
         class="btn-download"
-        href="/download?kind=video&amp;url={{$.URL | urlquery}}&amp;preset={{.ID | urlquery}}&amp;title={{$.Title | urlquery}}"
+        href="/download?kind=video&amp;url={{$.URL}}&amp;preset={{.ID}}&amp;title={{$.Title}}"
       >Download</a>
     </div>
     {{end}}
   </div>
   {{else}}
   <div class="photo-actions">
-    <span class="uploader">{{len .Photos}} photo(s) ready to download</span>
+    <span class="uploader">{{len .Photos}} photo(s) ready</span>
     {{if gt (len .Photos) 1}}
     <a
       class="btn-download"
-      href="/download?kind=photo&amp;url={{.URL | urlquery}}&amp;index=0&amp;title={{.Title | urlquery}}"
+      href="/download?kind=photo&amp;url={{.URL}}&amp;index=0&amp;title={{.Title}}"
     >Download All (.zip)</a>
     {{end}}
   </div>
@@ -51,8 +51,8 @@
       <div class="photo-card-footer">
         <span class="photo-index">#{{.Index}} &middot; {{.Ext}}</span>
         <a
-          class="btn-download"
-          href="/download?kind=photo&amp;url={{$.URL | urlquery}}&amp;index={{.Index}}&amp;title={{$.Title | urlquery}}"
+          class="btn-download btn-download-sm"
+          href="/download?kind=photo&amp;url={{$.URL}}&amp;index={{.Index}}&amp;title={{$.Title}}"
         >Save</a>
       </div>
     </div>

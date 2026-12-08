@@ -19,6 +19,21 @@ Cloud datacenter IPs are occasionally asked by YouTube or Instagram to sign in. 
 - `YTDLP_COOKIES_FILE=/etc/secrets/cookies.txt`
 - `GALLERYDL_COOKIES_FILE=/etc/secrets/cookies.txt`
 
+## Deploy on Serv00 (FreeBSD, Always-On Free)
+
+Cross-compile the self-contained FreeBSD binary locally (templates and assets are embedded):
+
+```powershell
+$env:GOOS="freebsd"; $env:GOARCH="amd64"; $env:CGO_ENABLED="0"
+go build -trimpath -ldflags="-s -w" -o bin/savethatvid ./cmd/server
+```
+
+On Serv00 DevilWEB panel:
+1. Enable **Additional services → Run your own applications**.
+2. Reserve a TCP port under **Port reservation** (e.g. `12345`).
+3. Add a **WWW website** of type **Proxy** pointing to `localhost:<port>`.
+4. Upload `bin/savethatvid` and [deploy/serv00/start.sh](deploy/serv00/start.sh) to `~/savethatvid/`, install `pip install --user yt-dlp gallery-dl`, and start with `PORT=<port> ~/savethatvid/start.sh` (and register the same command in **Cron jobs** to keep it alive across reboots).
+
 ## Run with Docker Compose
 
 PowerShell:
